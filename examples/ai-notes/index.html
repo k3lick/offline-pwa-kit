@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ai-notes — OPTIONAL example (off by default)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem;
+         max-width: 42rem; margin-inline: auto; line-height: 1.45; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 8rem;
+             padding: .5rem; font: inherit; }
+  button { font: inherit; padding: .4rem .9rem; cursor: pointer; }
+  .banner { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b;
+            border-radius: .5rem; padding: .5rem .75rem; }
+  #result { white-space: pre-wrap; border: 1px solid #8884;
+            border-radius: .5rem; padding: .6rem .8rem; }
+</style>
+</head>
+<body>
+<h1>ai-notes (optional example)</h1>
+<p class="banner"><strong>OFF BY DEFAULT.</strong> This page only works if the
+server operator set <code>OPENAI_API_KEY</code> (optionally
+<code>OPENAI_BASE_URL</code> / <code>OPENAI_MODEL</code>) in the server's
+<code>.env</code>. Without a key, the Summarise button returns the server's
+honest "AI is not configured" message. Your note text is sent to the AI
+provider you configured — nothing is sent anywhere when AI is off.</p>
+
+<label>Note text
+  <textarea id="note-text" placeholder="Paste a note to summarise…"></textarea>
+</label>
+<p><button id="summarise">Summarise with AI</button></p>
+<div id="result" role="status">No summary yet.</div>
+
+<script>
+  document.getElementById('summarise').addEventListener('click', function () {
+    var out = document.getElementById('result');
+    out.textContent = 'Asking the server…';
+    fetch('/api/ai/summarize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: document.getElementById('note-text').value })
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (r) {
+      out.textContent = r.ok ? r.data.summary : ('Error: ' + (r.data.error || 'unknown'));
+    }).catch(function (err) {
+      out.textContent = 'Error: ' + err.message;
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.env
+data.db
+data.db-journal
+server.log
+server.err.log
+.server.pid
+__pycache__/
+*.pyc

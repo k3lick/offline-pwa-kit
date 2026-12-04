@@ -1,0 +1,1 @@
+{"background_color":"#ffffff","description":"Example notes app built on offline-pwa-kit: works fully offline, syncs on reconnect.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"/icon.svg","type":"image/svg+xml"}],"name":"offline-pwa-kit example notes","scope":"/","short_name":"PWA Kit","start_url":"/","theme_color":"#1f6f4a"}
