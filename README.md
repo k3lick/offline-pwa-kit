@@ -13,6 +13,13 @@ An **example notes app** is included so you can see the whole pattern
 working (create/edit/delete offline, syncs on reconnect). The kit is the
 product; the notes app is just a demo built on it.
 
+**Live demo:** <https://offline-pwa-kit.100kelick.workers.dev> — the
+example notes app running on a Cloudflare Worker with real sync (see
+"Hosted demo" below for how it differs from running `server.py`
+yourself). Try it: create a note, toggle airplane mode / DevTools
+"Offline", create more, reload (they're still there), go back online
+(they sync).
+
 ## Why this stack
 
 - **Backend: Python 3 standard library only** (`http.server` + `sqlite3`).
@@ -203,6 +210,33 @@ What is verified where (honest split):
   and Cache Storage behaviour, the install prompt, the update toast, and
   the full "create offline → reconnect → synced" flow in a real browser.
   Test those manually with the steps in "Build your own app" above.
+
+## Hosted demo (Cloudflare Worker)
+
+The live demo at <https://offline-pwa-kit.100kelick.workers.dev> runs the
+same frontend and the same sync API as `server.py`, re-implemented as a
+Cloudflare Worker (`worker.js`, deployed with Wrangler; the frontend
+files are embedded in the Worker so they are byte-identical to `web/`
+here). Storage is **Cloudflare KV**, so synced records persist across
+visits and devices — create a note on your phone, open the demo on a
+laptop, and it pulls down.
+
+Honest differences from the local server:
+
+- **Shared, unauthenticated database.** The demo has no accounts (same
+  as the kit): anyone who opens it can read and write the same records,
+  and anyone can see your demo notes at `GET /changes?since=0`. Don't
+  put anything private in it. Demo data may be wiped without notice.
+- **KV is eventually consistent.** Writes are visible to the writer
+  immediately (the Worker maintains a record index so the pull step
+  doesn't depend on KV's slower list operation), but another device in
+  another region can take up to ~60 seconds to see a change, and the
+  sequence counter is read-modify-write, so two devices syncing in the
+  same instant can theoretically race. Fine for a demo; the local
+  SQLite server does not have these caveats.
+- **The AI example is off.** `POST /api/ai/summarize` returns `501` on
+  the hosted demo (no `OPENAI_API_KEY` secret is set), exactly like a
+  local server with no key in `.env`.
 
 ## Honest limits
 
