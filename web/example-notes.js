@@ -14,11 +14,33 @@
   var bodyEl = document.getElementById('note-body');
   var saveBtn = document.getElementById('note-save');
   var newBtn = document.getElementById('note-new');
+  var spaceIdEl = document.getElementById('space-id');
+  var spaceCopyBtn = document.getElementById('space-copy');
+  var spaceJoinEl = document.getElementById('space-join');
+  var spaceJoinBtn = document.getElementById('space-join-btn');
   var editingId = null;
+
+  // Per-user space: generated once, kept in localStorage, sent with
+  // every sync so this browser's notes stay separate from everyone
+  // else's. Paste the same ID on another device to share the notes.
+  var SPACE_KEY = 'offline-pwa-kit-space';
+  function generateSpaceId() {
+    return 'sp-' + Date.now().toString(36) + '-' +
+      Math.random().toString(36).slice(2, 10) +
+      Math.random().toString(36).slice(2, 8);
+  }
+  var spaceId = null;
+  try { spaceId = localStorage.getItem(SPACE_KEY); } catch (e) { /* private mode */ }
+  if (!spaceId) {
+    spaceId = generateSpaceId();
+    try { localStorage.setItem(SPACE_KEY, spaceId); } catch (e) { /* private mode */ }
+  }
+  spaceIdEl.value = spaceId;
 
   var engine = OfflineKit.sync.createBrowserSyncEngine({
     db: db,
     endpoint: '',
+    space: function () { return spaceId; },
     onStatus: function (status, detail) {
       var labels = {
         offline: 'Offline — will sync when you reconnect',
@@ -103,6 +125,47 @@
     titleEl.value = '';
     bodyEl.value = '';
     titleEl.focus();
+  });
+
+  spaceCopyBtn.addEventListener('click', function () {
+    spaceIdEl.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(spaceId).then(function () {
+        spaceCopyBtn.textContent = 'Copied';
+        setTimeout(function () { spaceCopyBtn.textContent = 'Copy'; }, 1500);
+      }, function () { document.execCommand('copy'); });
+    } else {
+      document.execCommand('copy');
+    }
+  });
+
+  spaceJoinBtn.addEventListener('click', function () {
+    var next = spaceJoinEl.value.trim();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(next)) {
+      statusEl.textContent = 'That space ID is not valid (letters, digits, - and _ only).';
+      return;
+    }
+    if (next === spaceId) {
+      statusEl.textContent = 'Already in that space.';
+      return;
+    }
+    if (!window.confirm('Switch to space "' + next + '"? Notes stored on ' +
+        'this device will be cleared (notes already synced stay in the ' +
+        'old space on the server), and this space\'s notes will load.')) {
+      return;
+    }
+    spaceId = next;
+    try { localStorage.setItem(SPACE_KEY, spaceId); } catch (e) { /* private mode */ }
+    spaceIdEl.value = spaceId;
+    spaceJoinEl.value = '';
+    editingId = null;
+    titleEl.value = '';
+    bodyEl.value = '';
+    db.clearRecords()
+      .then(function () { return db.replaceQueueEntries([]); })
+      .then(render)
+      .then(function () { return engine.syncNow(); })
+      .then(render);
   });
 
   render().then(function () { return engine.syncNow(); }).then(render);

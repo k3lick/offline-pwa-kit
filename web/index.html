@@ -43,10 +43,22 @@
   </span>
 </header>
 
-<p class="example-banner"><strong>EXAMPLE APP.</strong> This notes app is a
-demo built on the kit (service worker + IndexedDB + sync queue). The kit is
+<p class="example-banner"><strong>EXAMPLE APP.</strong> This notes app is an
+example built on the kit (service worker + IndexedDB + sync queue). The kit is
 the product — see the README for which files are kit vs example, and how to
 build your own app on it.</p>
+
+<section aria-label="Your space">
+  <h2>Your space</h2>
+  <p>Your notes sync to your own space, so they don't mix with anyone
+  else's. Keep the space ID private — there are no accounts, so anyone
+  who has it can read and write these notes. Use the same space ID on
+  another device to see the same notes there.</p>
+  <label>Space ID <input id="space-id" type="text" readonly></label>
+  <button id="space-copy">Copy</button>
+  <label>Join a space <input id="space-join" type="text" placeholder="Paste a space ID"></label>
+  <button id="space-join-btn">Join space</button>
+</section>
 
 <p id="sync-status" role="status">Loading…</p>
 

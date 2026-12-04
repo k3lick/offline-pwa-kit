@@ -139,6 +139,21 @@
     var onStatus = options.onStatus || function () {};
     var timer = null;
 
+    // Optional per-user space: a string, or a function returning the
+    // current space id (so the app can switch spaces at runtime). When
+    // set, it is sent with every sync/pull so the server namespaces
+    // records per space, and the pull cursor is stored per space.
+    // Servers that don't know spaces (e.g. the local server.py) simply
+    // ignore it and stay single-space.
+    function currentSpace() {
+      var s = typeof options.space === 'function' ? options.space() : options.space;
+      return s ? String(s) : '';
+    }
+    function cursorKey() {
+      var s = currentSpace();
+      return s ? 'cursor:' + s : 'cursor';
+    }
+
     var adapter = {
       load: function () { return db.getQueueEntries(); },
       save: function (entries) { return db.replaceQueueEntries(entries); }
@@ -146,10 +161,13 @@
     var queue = new SyncQueue(adapter, options.backoff);
 
     function sendBatch(records) {
+      var payload = { records: records };
+      var space = currentSpace();
+      if (space) payload.space = space;
       return fetch(endpoint + '/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ records: records })
+        body: JSON.stringify(payload)
       }).then(function (res) {
         if (!res.ok) throw new Error('sync failed: HTTP ' + res.status);
         return res.json();
@@ -157,8 +175,12 @@
     }
 
     function pull() {
-      return db.getMeta('cursor').then(function (cursor) {
-        return fetch(endpoint + '/changes?since=' + (cursor || 0))
+      var space = currentSpace();
+      var key = cursorKey();
+      return db.getMeta(key).then(function (cursor) {
+        var url = endpoint + '/changes?since=' + (cursor || 0) +
+          (space ? '&space=' + encodeURIComponent(space) : '');
+        return fetch(url)
           .then(function (res) {
             if (!res.ok) throw new Error('changes failed: HTTP ' + res.status);
             return res.json();
@@ -177,7 +199,7 @@
               });
             });
             return chain.then(function () {
-              return db.setMeta('cursor', payload.cursor);
+              return db.setMeta(key, payload.cursor);
             });
           });
       });

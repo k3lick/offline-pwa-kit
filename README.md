@@ -11,14 +11,17 @@ a tiny sync server. Vanilla JS, no build step, no external assets.
 
 An **example notes app** is included so you can see the whole pattern
 working (create/edit/delete offline, syncs on reconnect). The kit is the
-product; the notes app is just a demo built on it.
+product; the notes app is an example built on it.
 
-**Live demo:** <https://offline-pwa-kit.100kelick.workers.dev> — the
-example notes app running on a Cloudflare Worker with real sync (see
-"Hosted demo" below for how it differs from running `server.py`
-yourself). Try it: create a note, toggle airplane mode / DevTools
-"Offline", create more, reload (they're still there), go back online
-(they sync).
+**Live service:** <https://offline-pwa-kit.100kelick.workers.dev> — the
+example notes app running as a live service on a Cloudflare Worker with
+real sync (see "Hosted service" below for how it differs from running
+`server.py` yourself). Each visitor gets their own **space ID**
+(generated in the browser, stored in localStorage, shown in the UI with
+a copy button) so notes don't mix between people — paste the same ID on
+another device to see the same notes there. Try it: create a note,
+toggle airplane mode / DevTools "Offline", create more, reload (they're
+still there), go back online (they sync).
 
 ## Why this stack
 
@@ -134,7 +137,7 @@ How a change flows:
 | `web/manifest.webmanifest`, `web/icon.svg` | **kit** | PWA manifest + icon (rename/replace for your app) |
 | `web/index.html` | example | Notes app page (labelled EXAMPLE in the UI) |
 | `web/example-notes.js` | example | Notes CRUD built on the kit — delete when building your own |
-| `examples/ai-notes/` | example (optional) | AI summarise demo; off unless `OPENAI_API_KEY` is set |
+| `examples/ai-notes/` | example (optional) | AI summarise example; off unless `OPENAI_API_KEY` is set |
 | `install.sh` / `stop.sh` | **kit** | bash + Termux install/start/stop |
 | `install.ps1` / `stop.ps1` | **kit** | PowerShell install/start/stop |
 | `tests/` | **kit** | Python API tests + Node logic/SW tests |
@@ -174,10 +177,15 @@ How a change flows:
 
 | Endpoint | What it does |
 |---|---|
-| `POST /sync` | Body `{"records": [{id, data, updated_at, deleted?}, …]}`. Last-write-wins per record. Returns `{accepted, stale, conflicts, cursor, server_time}`. |
-| `GET /changes?since=<cursor>` | Records changed after the given server sequence (start with `0`). Returns `{records, cursor}` — pass the returned cursor next time. |
-| `GET /conflicts` | Conflict log, newest first: kept vs discarded version of every record that lost a race. |
-| `GET /healthz` | `{"status": "ok", "records": n, "cursor": n}` |
+| `POST /sync` | Body `{"records": [{id, data, updated_at, deleted?}, …], "space": "optional-space-id"}`. Last-write-wins per record. Returns `{accepted, stale, conflicts, cursor, server_time}`. |
+| `GET /changes?since=<cursor>&space=<id>` | Records changed after the given server sequence (start with `0`). Returns `{records, cursor}` — pass the returned cursor next time. |
+| `GET /conflicts?space=<id>` | Conflict log, newest first: kept vs discarded version of every record that lost a race. |
+| `GET /healthz?space=<id>` | `{"status": "ok", "records": n, "cursor": n}` |
+
+The optional `space` namespaces records, conflicts and the cursor per
+user (used by the hosted service; the local `server.py` ignores it and
+stays single-space). Omit it (or use `default`) for the shared default
+space.
 | `POST /api/ai/summarize` | Optional ai-notes example only. `501` unless `OPENAI_API_KEY` is set in `.env`. |
 
 ## Configuration (`.env`)
@@ -211,31 +219,37 @@ What is verified where (honest split):
   the full "create offline → reconnect → synced" flow in a real browser.
   Test those manually with the steps in "Build your own app" above.
 
-## Hosted demo (Cloudflare Worker)
+## Hosted service (Cloudflare Worker)
 
-The live demo at <https://offline-pwa-kit.100kelick.workers.dev> runs the
-same frontend and the same sync API as `server.py`, re-implemented as a
-Cloudflare Worker (`worker.js`, deployed with Wrangler; the frontend
-files are embedded in the Worker so they are byte-identical to `web/`
-here). Storage is **Cloudflare KV**, so synced records persist across
-visits and devices — create a note on your phone, open the demo on a
-laptop, and it pulls down.
+The live service at <https://offline-pwa-kit.100kelick.workers.dev> runs
+the same frontend and the same sync API as `server.py`, re-implemented
+as a Cloudflare Worker (`worker.js`, deployed with Wrangler; the
+frontend files are embedded in the Worker so they are byte-identical to
+`web/` here). Storage is **Cloudflare KV**, so synced records persist
+across visits and devices — create a note on your phone, open the
+service on a laptop with the same space ID, and it pulls down.
 
-Honest differences from the local server:
+How it differs from the local server:
 
-- **Shared, unauthenticated database.** The demo has no accounts (same
-  as the kit): anyone who opens it can read and write the same records,
-  and anyone can see your demo notes at `GET /changes?since=0`. Don't
-  put anything private in it. Demo data may be wiped without notice.
+- **Per-user spaces, no accounts.** The browser generates a space ID
+  and stores it in localStorage; the UI shows it with a copy button and
+  lets you paste an existing one to join that space. Records, conflicts
+  and the sync cursor are namespaced per space, so different people's
+  notes never mix. But there is no login: **anyone who knows a space ID
+  can read and write that space** — treat it like a password and don't
+  put anything in it you couldn't afford to leak. Requests without a
+  space ID use the shared default space (kept for backwards
+  compatibility). The hosted service is provided as-is; data may be
+  wiped without notice — self-host for anything important.
 - **KV is eventually consistent.** Writes are visible to the writer
   immediately (the Worker maintains a record index so the pull step
   doesn't depend on KV's slower list operation), but another device in
   another region can take up to ~60 seconds to see a change, and the
   sequence counter is read-modify-write, so two devices syncing in the
-  same instant can theoretically race. Fine for a demo; the local
-  SQLite server does not have these caveats.
+  same instant can theoretically race. The local SQLite server does not
+  have these caveats.
 - **The AI example is off.** `POST /api/ai/summarize` returns `501` on
-  the hosted demo (no `OPENAI_API_KEY` secret is set), exactly like a
+  the hosted service (no `OPENAI_API_KEY` secret is set), exactly like a
   local server with no key in `.env`.
 
 ## Honest limits

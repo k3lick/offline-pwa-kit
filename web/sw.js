@@ -12,7 +12,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v1';
+var CACHE_VERSION = 'v2';
 var CACHE_NAME = 'offline-pwa-kit-shell-' + CACHE_VERSION;
 
 var APP_SHELL = [

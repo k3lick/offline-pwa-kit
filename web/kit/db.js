@@ -64,6 +64,13 @@
           return tx(db, 'records', 'readonly', function (s) { return s.getAll(); });
         }).then(function (rows) { return rows || []; });
       },
+      /** Remove every local record (e.g. when switching sync space).
+       *  Does not touch the queue or meta stores. */
+      clearRecords: function () {
+        return withDb(function (db) {
+          return tx(db, 'records', 'readwrite', function (s) { return s.clear(); });
+        });
+      },
       getQueueEntries: function () {
         return withDb(function (db) {
           return tx(db, 'queue', 'readonly', function (s) { return s.getAll(); });
